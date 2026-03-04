@@ -320,6 +320,7 @@
   <div class="controls">
     <input type="text" class="search-box" id="searchBox" placeholder="モンスター名で検索...">
     <button class="btn btn-success" id="btnReload">シート更新</button>
+    <button class="btn btn-primary" id="btnSyncToSheet" title="保有数をスプレッドシートに一括書き戻し">シートに保存</button>
     <button class="btn btn-outline" id="btnImport">CSV読込</button>
     <button class="btn btn-outline" id="btnExport">エクスポート</button>
     <button class="btn btn-danger" id="btnReset">リセット</button>
@@ -436,6 +437,9 @@
 (function() {
   const SHEET_ID = '1UQ5PyaMQ2sU5L53hc13nqCAcrfNsJgYVVdDwIG_hXkI';
   const SHEET_GID = '1124150469';
+  // GAS WebアプリのデプロイURL（保有数の読み書き用）
+  // ※ Apps Scriptでデプロイ後、ここにURLを設定してください
+  const GAS_DEPLOY_URL = 'https://script.google.com/macros/s/AKfycbxsatl3CxhLlEFrJqYJLLn7Fxo0KQ5T9o5esNF78e_mbt0dwvKxb3QPxap-8apcMuID/exec';
   // 複数のURLフォーマットを試行（CORS対策）
   const SHEET_URLS = [
     `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&gid=${SHEET_GID}`,
@@ -733,7 +737,7 @@
     // まず内蔵データで即座に表示
     const builtinItems = parseCSV(BUILTIN_CSV);
     if(builtinItems.length > 0) {
-      mergeNewList(builtinItems);
+      mergeNewList(builtinItems, false);
       saveListToStorage();
     }
     bindEvents();
@@ -768,11 +772,14 @@
         const text = await r.text();
         const items = parseCSV(text);
         if(items.length===0) continue;
-        mergeNewList(items);
+        // シートに保有数列があればシートの値を優先する
+        const hasSheetCounts = items.some(it => it.sheetCount >= 0);
+        mergeNewList(items, hasSheetCounts);
         saveListToStorage();
         buildQuestFilter();
         render();
-        showToast(silent ? 'スプレッドシートと同期しました（'+items.length+'件）' : items.length+'件のこころを読み込みました');
+        const syncMsg = hasSheetCounts ? '（保有数もシートから同期）' : '';
+        showToast(silent ? 'スプレッドシートと同期しました（'+items.length+'件）'+syncMsg : items.length+'件のこころを読み込みました'+syncMsg);
         success = true;
         break;
       } catch(e) {
@@ -796,7 +803,7 @@
     if(!silent) loadingState.style.display='none';
   }
 
-  function mergeNewList(newItems) {
+  function mergeNewList(newItems, useSheetCounts) {
     const oldCountByKey = {};
     kokoroList.forEach(item => { oldCountByKey[item.name+'_'+item.color] = counts[item.id]||0; });
     Object.keys(counts).forEach(id => {
@@ -810,7 +817,12 @@
     const nc = {};
     newItems.forEach(item => {
       const k = item.name+'_'+item.color;
-      if(oldCountByKey[k]>0) nc[item.id] = Math.min(oldCountByKey[k], item.maxCount);
+      if(useSheetCounts && item.sheetCount >= 0) {
+        // シートの保有数を優先
+        nc[item.id] = Math.min(item.sheetCount, item.maxCount);
+      } else if(oldCountByKey[k]>0) {
+        nc[item.id] = Math.min(oldCountByKey[k], item.maxCount);
+      }
     });
     counts = nc;
     saveCountsToStorage();
@@ -835,7 +847,9 @@
       const quest = (cols[4]||'').trim();
       const ca = {'黄':'yellow','赤':'red','青':'blue','緑':'green','紫':'purple',yellow:'yellow',red:'red',blue:'blue',green:'green',purple:'purple'};
       color = ca[color]||'blue';
-      if(name) items.push({ id:name+'_'+color+'_'+i, name, color, grade, maxCount, quest });
+      // 6列目: 保有数（シートから読み取り）
+      const sheetCount = (cols[5] !== undefined && cols[5] !== '') ? parseInt(cols[5]) : -1;
+      if(name) items.push({ id:name+'_'+color+'_'+i, name, color, grade, maxCount, quest, sheetCount });
     }
     return items;
   }
@@ -1053,6 +1067,58 @@
     counts[item.id] = current>=item.maxCount ? 0 : current+1;
     saveCountsToStorage();
     render();
+    // GASが設定されていれば保有数をシートに書き戻す
+    syncCountToSheet(item.name, item.color, counts[item.id]);
+  }
+
+  // GASへ保有数を送信（デバウンス付き）
+  let _syncTimer = null;
+  let _syncQueue = {};
+  function syncCountToSheet(name, color, count) {
+    if(!GAS_DEPLOY_URL) return;
+    const key = name + '_' + color;
+    _syncQueue[key] = count;
+    clearTimeout(_syncTimer);
+    _syncTimer = setTimeout(async () => {
+      const updates = Object.assign({}, _syncQueue);
+      _syncQueue = {};
+      try {
+        await fetch(GAS_DEPLOY_URL, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain' },
+          body: JSON.stringify({ updates })
+        });
+        console.log('シートに保有数を同期:', Object.keys(updates).length, '件');
+      } catch(e) {
+        console.log('シート同期エラー:', e.message);
+      }
+    }, 1500); // 1.5秒待ってまとめて送信
+  }
+
+  // 全保有数を一括でシートに書き戻す
+  async function syncAllToSheet() {
+    if(!GAS_DEPLOY_URL) {
+      showToast('GAS URLが未設定です。gas_code.jsの手順を確認してください。', true);
+      return;
+    }
+    const updates = {};
+    kokoroList.forEach(item => {
+      const c = counts[item.id] || 0;
+      updates[item.name + '_' + item.color] = c;
+    });
+    try {
+      showToast('シートに保有数を一括送信中...');
+      await fetch(GAS_DEPLOY_URL, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'text/plain' },
+        body: JSON.stringify({ updates })
+      });
+      showToast('保有数をシートに送信しました（'+Object.keys(updates).length+'件）');
+    } catch(e) {
+      showToast('シート送信エラー: '+e.message, true);
+    }
   }
 
   function showToast(msg, isError) {
@@ -1063,6 +1129,8 @@
 
   // ============================================================
   function bindEvents() {
+    // GAS URL未設定なら「シートに保存」ボタンを非表示
+    if(!GAS_DEPLOY_URL) { $('btnSyncToSheet').style.display = 'none'; }
     $('searchBox').addEventListener('input', e => { searchQuery=e.target.value; render(); });
 
     // Color filter
@@ -1126,6 +1194,8 @@
     // Reload
     $('btnReload').addEventListener('click', ()=>fetchFromSheet(false));
     $('btnReloadEmpty').addEventListener('click', ()=>fetchFromSheet(false));
+    // シートに保存
+    $('btnSyncToSheet').addEventListener('click', syncAllToSheet);
 
     // Import
     $('btnImport').addEventListener('click', openImportModal);
