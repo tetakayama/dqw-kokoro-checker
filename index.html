@@ -192,7 +192,7 @@
   }
 
   /* --- Summary Table (toggle) --- */
-  .view-toggle { display: flex; gap: 6px; margin: 8px 0; }
+  .view-toggle { display: flex; gap: 6px; margin: 8px 0; align-items: center; flex-wrap: wrap; }
   .view-btn {
     padding: 5px 12px; border-radius: 6px; font-size: 0.73rem; font-weight: 600;
     cursor: pointer; background: var(--bg-card); color: var(--text-sub);
@@ -355,10 +355,22 @@
     <div class="filter-row" id="questFilterRow"></div>
   </div>
 
-  <!-- View Toggle -->
+  <!-- View Toggle + Sort -->
   <div class="view-toggle">
     <div class="view-btn active" data-view="grid">グリッド</div>
     <div class="view-btn" data-view="table">リスト</div>
+    <div style="flex:1"></div>
+    <label style="font-size:0.73rem;color:var(--text-sub);display:flex;align-items:center;gap:4px;">
+      並び順:
+      <select id="sortSelect" style="padding:4px 8px;border-radius:6px;background:var(--bg-card);color:var(--text-main);border:1px solid #3a3a5c;font-size:0.73rem;cursor:pointer;">
+        <option value="default">デフォルト</option>
+        <option value="grade">グレード順</option>
+        <option value="grade_desc">グレード順(逆)</option>
+        <option value="name">名前順</option>
+        <option value="color">色別</option>
+        <option value="count">所持数順</option>
+      </select>
+    </label>
   </div>
 
   <!-- Grid View -->
@@ -697,6 +709,7 @@
   let activeQuestFilter = 'all';
   let searchQuery = '';
   let currentView = 'grid';
+  let gridSortMode = 'default';
   let tableSortKey = 'name';
   let tableSortAsc = true;
 
@@ -889,7 +902,7 @@
   }
 
   function getFilteredList() {
-    return kokoroList.filter(item => {
+    let list = kokoroList.filter(item => {
       if(activeColorFilter!=='all' && item.color!==activeColorFilter) return false;
       if(activeStatusFilter!=='all' && getItemStatus(item)!==activeStatusFilter) return false;
       if(activeQuestFilter!=='all') {
@@ -898,6 +911,26 @@
       if(searchQuery && !item.name.toLowerCase().includes(searchQuery.toLowerCase())) return false;
       return true;
     });
+    // グリッドソート
+    if(gridSortMode !== 'default') {
+      const colorOrder = {yellow:0,red:1,blue:2,green:3,purple:4};
+      list = [...list].sort((a,b) => {
+        switch(gridSortMode) {
+          case 'grade':
+            return (gradeOrder[a.grade]??5) - (gradeOrder[b.grade]??5) || a.name.localeCompare(b.name,'ja');
+          case 'grade_desc':
+            return (gradeOrder[b.grade]??5) - (gradeOrder[a.grade]??5) || a.name.localeCompare(b.name,'ja');
+          case 'name':
+            return a.name.localeCompare(b.name,'ja');
+          case 'color':
+            return (colorOrder[a.color]??9) - (colorOrder[b.color]??9) || (gradeOrder[a.grade]??5) - (gradeOrder[b.grade]??5);
+          case 'count':
+            return (counts[b.id]||0) - (counts[a.id]||0) || a.name.localeCompare(b.name,'ja');
+          default: return 0;
+        }
+      });
+    }
+    return list;
   }
 
   // ============================================================
@@ -1072,6 +1105,12 @@
         currentView = btn.dataset.view;
         render();
       });
+    });
+
+    // Grid sort select
+    $('sortSelect').addEventListener('change', e => {
+      gridSortMode = e.target.value;
+      render();
     });
 
     // Table sort
