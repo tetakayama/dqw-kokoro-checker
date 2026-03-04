@@ -1,0 +1,1152 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>こころのコンプチェッカー</title>
+<style>
+  :root {
+    --color-yellow: #f0c040;
+    --color-red: #e05050;
+    --color-blue: #4080e0;
+    --color-green: #40b060;
+    --color-purple: #9060c0;
+    --bg-dark: #1a1a2e;
+    --bg-card: #252542;
+    --bg-input: #2d2d4a;
+    --text-main: #e8e8f0;
+    --text-sub: #9898b0;
+    --accent: #6c63ff;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Hiragino Sans', 'Noto Sans JP', sans-serif;
+    background: var(--bg-dark);
+    color: var(--text-main);
+    min-height: 100vh;
+  }
+  .app { max-width: 960px; margin: 0 auto; padding: 16px; }
+
+  /* --- Header --- */
+  header { text-align: center; padding: 20px 0 8px; }
+  header h1 {
+    font-size: 1.4rem; font-weight: 700;
+    background: linear-gradient(135deg, #6c63ff, #48c6ef);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+  }
+  header .sheet-link { font-size: 0.72rem; color: var(--text-sub); margin-top: 4px; }
+  header .sheet-link a { color: var(--accent); text-decoration: none; }
+  header .sheet-link a:hover { text-decoration: underline; }
+
+  /* --- Loading --- */
+  .loading-state { text-align: center; padding: 60px 20px; color: var(--text-sub); }
+  .loading-state .spinner {
+    width: 40px; height: 40px; border: 3px solid #333355; border-top-color: var(--accent);
+    border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 16px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* --- Stats --- */
+  .stats-bar { display: flex; gap: 10px; margin: 10px 0; flex-wrap: wrap; }
+  .stat-card {
+    flex: 1; min-width: 80px; background: var(--bg-card); border-radius: 10px;
+    padding: 10px 12px; text-align: center;
+  }
+  .stat-card .label { font-size: 0.7rem; color: var(--text-sub); margin-bottom: 2px; }
+  .stat-card .value { font-size: 1.3rem; font-weight: 700; }
+  .stat-card .value.accent { color: var(--accent); }
+
+  .progress-bar-wrap { background: var(--bg-input); border-radius: 10px; padding: 12px 16px; margin: 10px 0; }
+  .progress-bar-outer { width: 100%; height: 10px; background: #333355; border-radius: 5px; overflow: hidden; margin-top: 6px; }
+  .progress-bar-inner { height: 100%; background: linear-gradient(90deg, #6c63ff, #48c6ef); border-radius: 5px; transition: width 0.4s ease; }
+  .progress-text { display: flex; justify-content: space-between; font-size: 0.8rem; color: var(--text-sub); }
+  .progress-text .pct { font-weight: 700; color: var(--accent); font-size: 1rem; }
+
+  /* --- Color Breakdown --- */
+  .color-breakdown {
+    display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 10px 0;
+  }
+  .color-stat {
+    background: var(--bg-card); border-radius: 8px; padding: 8px 6px; text-align: center;
+    cursor: pointer; transition: all 0.2s; border: 2px solid transparent;
+  }
+  .color-stat:hover { transform: translateY(-1px); }
+  .color-stat.active { border-color: currentColor; }
+  .color-stat .cs-label { font-size: 0.65rem; font-weight: 700; margin-bottom: 2px; }
+  .color-stat .cs-nums { font-size: 0.75rem; font-weight: 600; }
+  .color-stat .cs-bar { height: 4px; background: #333355; border-radius: 2px; margin-top: 4px; overflow: hidden; }
+  .color-stat .cs-bar-inner { height: 100%; border-radius: 2px; transition: width 0.4s; }
+  .color-stat[data-c="yellow"] { color: var(--color-yellow); }
+  .color-stat[data-c="yellow"] .cs-bar-inner { background: var(--color-yellow); }
+  .color-stat[data-c="red"] { color: var(--color-red); }
+  .color-stat[data-c="red"] .cs-bar-inner { background: var(--color-red); }
+  .color-stat[data-c="blue"] { color: var(--color-blue); }
+  .color-stat[data-c="blue"] .cs-bar-inner { background: var(--color-blue); }
+  .color-stat[data-c="green"] { color: var(--color-green); }
+  .color-stat[data-c="green"] .cs-bar-inner { background: var(--color-green); }
+  .color-stat[data-c="purple"] { color: var(--color-purple); }
+  .color-stat[data-c="purple"] .cs-bar-inner { background: var(--color-purple); }
+
+  /* --- Controls --- */
+  .controls { display: flex; gap: 8px; margin: 10px 0; flex-wrap: wrap; align-items: center; }
+  .search-box {
+    flex: 1; min-width: 160px; padding: 9px 12px; background: var(--bg-input);
+    border: 1px solid #3a3a5c; border-radius: 8px; color: var(--text-main);
+    font-size: 0.85rem; outline: none; transition: border-color 0.2s;
+  }
+  .search-box:focus { border-color: var(--accent); }
+  .search-box::placeholder { color: var(--text-sub); }
+
+  .btn {
+    padding: 7px 14px; border: none; border-radius: 8px; font-size: 0.78rem;
+    font-weight: 600; cursor: pointer; transition: all 0.2s; white-space: nowrap;
+  }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover:not(:disabled) { background: #5a52e0; }
+  .btn-outline { background: transparent; color: var(--text-sub); border: 1px solid #3a3a5c; }
+  .btn-outline:hover:not(:disabled) { border-color: var(--accent); color: var(--text-main); }
+  .btn-success { background: #2d8a4e; color: #fff; }
+  .btn-success:hover:not(:disabled) { background: #247a42; }
+  .btn-danger { background: transparent; color: #e05050; border: 1px solid #5a3030; }
+  .btn-danger:hover:not(:disabled) { background: #3a2020; }
+
+  /* --- Filter Rows --- */
+  .filter-section { margin: 8px 0; }
+  .filter-section-label { font-size: 0.68rem; color: var(--text-sub); margin-bottom: 4px; font-weight: 600; }
+  .filter-row { display: flex; gap: 5px; flex-wrap: wrap; }
+  .filter-chip {
+    padding: 5px 12px; border-radius: 20px; font-size: 0.73rem; font-weight: 600;
+    cursor: pointer; border: 2px solid transparent; transition: all 0.2s; user-select: none;
+  }
+  .filter-chip .chip-count {
+    font-size: 0.65rem; opacity: 0.7; margin-left: 2px;
+  }
+  .filter-chip[data-color="all"], .filter-chip[data-status="all"], .filter-chip[data-quest="all"] {
+    background: #3a3a5c; color: var(--text-main);
+  }
+  .filter-chip[data-color="yellow"] { background: rgba(240,192,64,0.15); color: var(--color-yellow); border-color: rgba(240,192,64,0.3); }
+  .filter-chip[data-color="red"] { background: rgba(224,80,80,0.15); color: var(--color-red); border-color: rgba(224,80,80,0.3); }
+  .filter-chip[data-color="blue"] { background: rgba(64,128,224,0.15); color: var(--color-blue); border-color: rgba(64,128,224,0.3); }
+  .filter-chip[data-color="green"] { background: rgba(64,176,96,0.15); color: var(--color-green); border-color: rgba(64,176,96,0.3); }
+  .filter-chip[data-color="purple"] { background: rgba(144,96,192,0.15); color: var(--color-purple); border-color: rgba(144,96,192,0.3); }
+  .filter-chip[data-status="unowned"] { background: rgba(150,150,170,0.1); color: #888; }
+  .filter-chip[data-status="partial"] { background: rgba(240,180,40,0.12); color: #e0b040; }
+  .filter-chip[data-status="comp"] { background: rgba(108,99,255,0.12); color: var(--accent); }
+  .filter-chip.active { border-color: currentColor; box-shadow: 0 0 6px rgba(108,99,255,0.25); }
+  .filter-chip[data-color="all"].active, .filter-chip[data-status="all"].active, .filter-chip[data-quest="all"].active {
+    border-color: var(--accent); background: rgba(108,99,255,0.2); color: #fff;
+  }
+
+  /* --- Grid --- */
+  .kokoro-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+    gap: 7px; margin: 8px 0 20px;
+  }
+  .kokoro-item {
+    background: var(--bg-card); border-radius: 10px; padding: 8px 5px 7px;
+    text-align: center; cursor: pointer; transition: all 0.2s; user-select: none;
+    border: 2px solid transparent; position: relative;
+  }
+  .kokoro-item:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.3); }
+  .kokoro-item:active { transform: scale(0.96); }
+  .kokoro-item.completed { border-color: var(--accent); background: rgba(108,99,255,0.1); }
+  .kokoro-item.unowned { opacity: 0.45; }
+  .kokoro-item.unowned:hover { opacity: 0.75; }
+
+  .kokoro-icon {
+    width: 44px; height: 44px; border-radius: 50%; margin: 0 auto 4px;
+    display: flex; align-items: center; justify-content: center; font-size: 1.3rem; position: relative;
+  }
+  .kokoro-icon.yellow { background: rgba(240,192,64,0.2); }
+  .kokoro-icon.red { background: rgba(224,80,80,0.2); }
+  .kokoro-icon.blue { background: rgba(64,128,224,0.2); }
+  .kokoro-icon.green { background: rgba(64,176,96,0.2); }
+  .kokoro-icon.purple { background: rgba(144,96,192,0.2); }
+
+  .kokoro-name {
+    font-size: 0.65rem; color: var(--text-sub); line-height: 1.2;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .kokoro-quest {
+    font-size: 0.55rem; color: #666680; line-height: 1.2; margin-top: 1px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .kokoro-count { display: flex; gap: 3px; justify-content: center; margin-top: 4px; }
+  .kokoro-dot {
+    width: 9px; height: 9px; border-radius: 50%; background: #333355; transition: background 0.2s;
+  }
+  .kokoro-dot.filled.yellow { background: var(--color-yellow); }
+  .kokoro-dot.filled.red { background: var(--color-red); }
+  .kokoro-dot.filled.blue { background: var(--color-blue); }
+  .kokoro-dot.filled.green { background: var(--color-green); }
+  .kokoro-dot.filled.purple { background: var(--color-purple); }
+  .kokoro-grade {
+    position: absolute; top: 3px; right: 6px; font-size: 0.55rem;
+    color: var(--text-sub); font-weight: 700;
+  }
+  .kokoro-count-badge {
+    position: absolute; top: 3px; left: 6px; font-size: 0.6rem;
+    font-weight: 700; color: var(--accent); background: rgba(108,99,255,0.2);
+    border-radius: 4px; padding: 0 4px; line-height: 1.5;
+  }
+
+  /* --- Summary Table (toggle) --- */
+  .view-toggle { display: flex; gap: 6px; margin: 8px 0; }
+  .view-btn {
+    padding: 5px 12px; border-radius: 6px; font-size: 0.73rem; font-weight: 600;
+    cursor: pointer; background: var(--bg-card); color: var(--text-sub);
+    border: 1px solid transparent; transition: all 0.2s;
+  }
+  .view-btn.active { background: var(--accent); color: #fff; }
+
+  .kokoro-table-wrap { overflow-x: auto; margin: 8px 0 20px; display: none; }
+  .kokoro-table {
+    width: 100%; border-collapse: collapse; font-size: 0.78rem;
+  }
+  .kokoro-table th {
+    background: var(--bg-card); color: var(--text-sub); padding: 8px 10px;
+    text-align: left; font-weight: 600; border-bottom: 2px solid #333355;
+    position: sticky; top: 0; cursor: pointer;
+  }
+  .kokoro-table th:hover { color: var(--text-main); }
+  .kokoro-table td {
+    padding: 6px 10px; border-bottom: 1px solid #2a2a45; vertical-align: middle;
+  }
+  .kokoro-table tr:hover td { background: rgba(108,99,255,0.05); }
+  .kokoro-table tr.row-comp td { background: rgba(108,99,255,0.08); }
+  .kokoro-table tr.row-unowned td { opacity: 0.5; }
+  .kokoro-table .color-badge {
+    display: inline-block; width: 12px; height: 12px; border-radius: 50%; vertical-align: middle;
+  }
+  .kokoro-table .status-text { font-weight: 600; font-size: 0.72rem; }
+  .kokoro-table .status-text.st-comp { color: var(--accent); }
+  .kokoro-table .status-text.st-partial { color: #e0b040; }
+  .kokoro-table .status-text.st-none { color: #666; }
+
+  /* --- Modal --- */
+  .modal-overlay {
+    display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.6); z-index: 100; justify-content: center; align-items: center;
+  }
+  .modal-overlay.show { display: flex; }
+  .modal {
+    background: var(--bg-card); border-radius: 14px; padding: 24px;
+    width: 90%; max-width: 560px; max-height: 80vh; overflow-y: auto;
+  }
+  .modal h2 { font-size: 1.1rem; margin-bottom: 12px; }
+  .modal p, .modal li { font-size: 0.85rem; color: var(--text-sub); line-height: 1.6; }
+  .modal ul { padding-left: 20px; margin: 8px 0; }
+  .modal pre { background: var(--bg-dark); padding: 12px; border-radius: 8px; font-size: 0.8rem; overflow-x: auto; margin: 10px 0; color: #c8c8e0; }
+  .modal textarea {
+    width: 100%; min-height: 120px; background: var(--bg-dark); border: 1px solid #3a3a5c;
+    border-radius: 8px; color: var(--text-main); font-size: 0.85rem; font-family: monospace;
+    padding: 10px; resize: vertical; margin: 10px 0;
+  }
+  .modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; }
+  .drop-zone {
+    border: 2px dashed #3a3a5c; border-radius: 10px; padding: 20px; text-align: center;
+    color: var(--text-sub); font-size: 0.85rem; margin: 10px 0; transition: all 0.2s; cursor: pointer;
+  }
+  .drop-zone:hover, .drop-zone.drag-over { border-color: var(--accent); background: rgba(108,99,255,0.05); }
+  .drop-zone input[type="file"] { display: none; }
+
+  /* --- Empty / Toast --- */
+  .empty-state { text-align: center; padding: 60px 20px; color: var(--text-sub); }
+  .empty-state .icon { font-size: 3rem; margin-bottom: 12px; }
+  .empty-state p { font-size: 0.9rem; margin-bottom: 16px; }
+
+  .toast {
+    position: fixed; bottom: 20px; left: 50%;
+    transform: translateX(-50%) translateY(80px);
+    background: var(--bg-card); color: var(--text-main); padding: 10px 20px;
+    border-radius: 10px; font-size: 0.85rem; box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+    transition: transform 0.3s ease; z-index: 200; border: 1px solid #3a3a5c;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+  .toast.error { border-color: #5a3030; color: #ff8080; }
+
+  @media (max-width: 520px) {
+    .kokoro-grid { grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 5px; }
+    .kokoro-icon { width: 36px; height: 36px; font-size: 1rem; }
+    .color-breakdown { grid-template-columns: repeat(3, 1fr); }
+    .stat-card { min-width: 70px; padding: 8px 6px; }
+    .stat-card .value { font-size: 1.1rem; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>こころのコンプチェッカー</h1>
+    <div class="sheet-link">
+      データソース: <a href="https://docs.google.com/spreadsheets/d/1UQ5PyaMQ2sU5L53hc13nqCAcrfNsJgYVVdDwIG_hXkI/edit?gid=1124150469#gid=1124150469" target="_blank" rel="noopener">Google スプレッドシート</a>
+    </div>
+  </header>
+
+  <div class="loading-state" id="loadingState" style="display:none;">
+    <div class="spinner"></div>
+    <p>スプレッドシートからデータを読み込み中...</p>
+  </div>
+
+  <!-- Stats -->
+  <div class="stats-bar">
+    <div class="stat-card"><div class="label">全種類</div><div class="value" id="totalCount">0</div></div>
+    <div class="stat-card"><div class="label">コンプ</div><div class="value accent" id="compCount">0</div></div>
+    <div class="stat-card"><div class="label">所持中</div><div class="value" id="ownedCount">0</div></div>
+    <div class="stat-card"><div class="label">未所持</div><div class="value" id="unownedCount" style="color:#e05050">0</div></div>
+  </div>
+
+  <div class="progress-bar-wrap">
+    <div class="progress-text">
+      <span>コンプ率</span>
+      <span class="pct" id="compRate">0%</span>
+    </div>
+    <div class="progress-bar-outer">
+      <div class="progress-bar-inner" id="progressBar" style="width:0%"></div>
+    </div>
+  </div>
+
+  <!-- Color Breakdown -->
+  <div class="color-breakdown" id="colorBreakdown">
+    <div class="color-stat" data-c="yellow"><div class="cs-label">黄</div><div class="cs-nums" id="csYellow">0/0</div><div class="cs-bar"><div class="cs-bar-inner" id="csBarYellow" style="width:0%"></div></div></div>
+    <div class="color-stat" data-c="red"><div class="cs-label">赤</div><div class="cs-nums" id="csRed">0/0</div><div class="cs-bar"><div class="cs-bar-inner" id="csBarRed" style="width:0%"></div></div></div>
+    <div class="color-stat" data-c="blue"><div class="cs-label">青</div><div class="cs-nums" id="csBlue">0/0</div><div class="cs-bar"><div class="cs-bar-inner" id="csBarBlue" style="width:0%"></div></div></div>
+    <div class="color-stat" data-c="green"><div class="cs-label">緑</div><div class="cs-nums" id="csGreen">0/0</div><div class="cs-bar"><div class="cs-bar-inner" id="csBarGreen" style="width:0%"></div></div></div>
+    <div class="color-stat" data-c="purple"><div class="cs-label">紫</div><div class="cs-nums" id="csPurple">0/0</div><div class="cs-bar"><div class="cs-bar-inner" id="csBarPurple" style="width:0%"></div></div></div>
+  </div>
+
+  <!-- Controls -->
+  <div class="controls">
+    <input type="text" class="search-box" id="searchBox" placeholder="モンスター名で検索...">
+    <button class="btn btn-success" id="btnReload">シート更新</button>
+    <button class="btn btn-outline" id="btnImport">CSV読込</button>
+    <button class="btn btn-outline" id="btnExport">エクスポート</button>
+    <button class="btn btn-danger" id="btnReset">リセット</button>
+  </div>
+
+  <!-- Filters: Status -->
+  <div class="filter-section">
+    <div class="filter-section-label">所持状況</div>
+    <div class="filter-row" id="statusFilterRow">
+      <span class="filter-chip active" data-status="all">すべて</span>
+      <span class="filter-chip" data-status="unowned">未所持</span>
+      <span class="filter-chip" data-status="partial">所持中(1~3)</span>
+      <span class="filter-chip" data-status="comp">コンプ(4)</span>
+    </div>
+  </div>
+
+  <!-- Filters: Color -->
+  <div class="filter-section">
+    <div class="filter-section-label">色</div>
+    <div class="filter-row" id="colorFilterRow">
+      <span class="filter-chip active" data-color="all">すべて</span>
+      <span class="filter-chip" data-color="yellow">黄</span>
+      <span class="filter-chip" data-color="red">赤</span>
+      <span class="filter-chip" data-color="blue">青</span>
+      <span class="filter-chip" data-color="green">緑</span>
+      <span class="filter-chip" data-color="purple">紫</span>
+    </div>
+  </div>
+
+  <!-- Filters: Quest -->
+  <div class="filter-section" id="questFilterSection" style="display:none;">
+    <div class="filter-section-label">入手先</div>
+    <div class="filter-row" id="questFilterRow"></div>
+  </div>
+
+  <!-- View Toggle -->
+  <div class="view-toggle">
+    <div class="view-btn active" data-view="grid">グリッド</div>
+    <div class="view-btn" data-view="table">リスト</div>
+  </div>
+
+  <!-- Grid View -->
+  <div class="kokoro-grid" id="kokoroGrid"></div>
+
+  <!-- Table View -->
+  <div class="kokoro-table-wrap" id="tableWrap">
+    <table class="kokoro-table">
+      <thead>
+        <tr>
+          <th data-sort="name">名前</th>
+          <th data-sort="color">色</th>
+          <th data-sort="grade">グレード</th>
+          <th data-sort="quest">入手先</th>
+          <th data-sort="count">所持数</th>
+          <th data-sort="status">状態</th>
+        </tr>
+      </thead>
+      <tbody id="tableBody"></tbody>
+    </table>
+  </div>
+
+  <!-- Empty State -->
+  <div class="empty-state" id="emptyState" style="display:none;">
+    <div class="icon">&#128150;</div>
+    <p>こころデータがありません。<br>スプレッドシートから読み込むか、CSVファイルを読み込んでください。</p>
+    <button class="btn btn-success" id="btnReloadEmpty" style="margin-right:8px;">スプレッドシートから読込</button>
+    <button class="btn btn-primary" id="btnImportEmpty">CSVを読み込む</button>
+  </div>
+</div>
+
+<!-- CSV Import Modal -->
+<div class="modal-overlay" id="importModal">
+  <div class="modal">
+    <h2>CSVデータの読み込み</h2>
+    <p>以下の形式のCSVを読み込めます：</p>
+    <pre>名前,色,グレード,最大数,入手先
+スライム,blue,D,4,1章1話
+ドラキー,purple,D,4,1章2話</pre>
+    <ul>
+      <li><strong>名前</strong>（必須）：モンスター名</li>
+      <li><strong>色</strong>（必須）：yellow / red / blue / green / purple</li>
+      <li><strong>グレード</strong>（任意）：S, A, B, C, D</li>
+      <li><strong>最大数</strong>（任意）：デフォルト4</li>
+      <li><strong>入手先</strong>（任意）：入手クエスト名</li>
+    </ul>
+    <div class="drop-zone" id="dropZone">
+      CSVファイルをドラッグ＆ドロップ、またはクリック
+      <input type="file" id="fileInput" accept=".csv,.tsv,.txt">
+    </div>
+    <p style="text-align:center; font-size:0.8rem; color:var(--text-sub);">― または直接貼り付け ―</p>
+    <textarea id="csvTextarea" placeholder="CSV形式のデータをここに貼り付け..."></textarea>
+    <div class="modal-actions">
+      <button class="btn btn-outline" id="btnCancelImport">キャンセル</button>
+      <button class="btn btn-primary" id="btnDoImport">読み込む</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function() {
+  const SHEET_ID = '1UQ5PyaMQ2sU5L53hc13nqCAcrfNsJgYVVdDwIG_hXkI';
+  const SHEET_GID = '1124150469';
+  // 複数のURLフォーマットを試行（CORS対策）
+  const SHEET_URLS = [
+    `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&gid=${SHEET_GID}`,
+    `https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv&gid=${SHEET_GID}`,
+    `https://docs.google.com/spreadsheets/d/e/2PACX-${SHEET_ID}/pub?gid=${SHEET_GID}&single=true&output=csv`
+  ];
+
+  // ============ 内蔵データ（オフライン/CORS失敗時のフォールバック） ============
+  const BUILTIN_CSV = `名前,色,グレード,最大数,入手先
+スライム,blue,D,4,1章1話
+スライムベス,red,D,4,1章1話
+バブルスライム,green,D,4,1章3話
+ホイミスライム,green,C,4,2章2話
+メタルスライム,yellow,A,4,メタル系
+キングスライム,blue,A,4,2章8話
+はぐれメタル,yellow,S,4,メタル系
+スライムナイト,blue,B,4,3章5話
+ベホイミスライム,green,B,4,4章3話
+メタルブラザーズ,yellow,A,4,メタル系
+スライムつむり,blue,D,4,5章1話
+マリンスライム,blue,D,4,7章4話
+メタルキング,yellow,S,4,メタル系
+スライムベホマズン,green,A,4,7章8話
+もりもりスライム,blue,C,4,5章5話
+もりもりベス,red,C,4,6章2話
+スライムタワー,blue,B,4,7章2話
+ドラゴスライム,red,C,4,4章7話
+つららスライム,blue,C,4,8章5話
+ゴールデンスライム,yellow,S,4,メタル系
+スライムエンペラー,blue,A,4,10章8話
+ダークスライム,purple,C,4,9章1話
+ドラキー,purple,D,4,1章2話
+メイジドラキー,purple,C,4,3章1話
+ドラキーマ,purple,C,4,5章7話
+タホドラキー,purple,D,4,2章1話
+いっかくうさぎ,yellow,D,4,1章3話
+アルミラージ,yellow,C,4,2章4話
+おおきづち,red,D,4,1章3話
+ブラウニー,red,D,4,2章3話
+ゴースト,purple,C,4,1章4話
+ゴーストベリー,purple,D,4,3章3話
+メーダ,purple,D,4,1章5話
+メーダロード,purple,C,4,5章3話
+リカント,green,D,4,1章7話
+リカントマムル,green,C,4,4章5話
+キメラ,green,C,4,1章8話
+メイジキメラ,green,B,4,5章6話
+スカイドラゴン,green,A,4,9章5話
+さまようよろい,yellow,C,4,1章9話
+しにがみ,purple,B,4,2章7話
+ベビーサタン,purple,C,4,2章1話
+リリパット,green,D,4,2章2話
+さそりばち,yellow,D,4,2章1話
+だいおうキッズ,green,C,4,2章4話
+ひとくいばこ,red,C,4,3章1話
+おばけキャンドル,red,D,4,2章3話
+シールドこぞう,green,D,4,1章6話
+あくまのきし,red,B,4,3章6話
+じごくのきし,red,B,4,4章6話
+デスナイト,red,A,4,7章7話
+マドハンド,red,D,4,2章5話
+どろにんぎょう,red,D,4,2章6話
+くさったしたい,purple,D,4,2章6話
+マミー,purple,C,4,4章1話
+ミイラおとこ,yellow,D,4,3章2話
+ストーンマン,yellow,B,4,2章9話
+ゴーレム,yellow,B,4,2章5話
+ゴールドマン,yellow,A,4,5章8話
+ゴールデンゴーレム,yellow,A,4,8章3話
+メタルハンター,blue,B,4,3章2話
+キラーマシン,blue,A,4,5章3話
+キラーマシン2,blue,A,4,8章8話
+メカバーン,blue,A,4,10章3話
+ドラゴン,red,A,4,3章9話
+ドラゴンバゲージ,red,B,4,6章5話
+ドラゴンソルジャー,red,A,4,8章1話
+ミニデーモン,purple,C,4,3章3話
+ベリアル,purple,A,4,7章9話
+アークデーモン,purple,A,4,6章8話
+ボストロール,yellow,A,4,6章9話
+トロル,yellow,B,4,4章8話
+トロルキング,yellow,A,4,8章6話
+ギガンテス,yellow,A,4,9章8話
+アームライオン,yellow,B,4,3章4話
+キラーパンサー,yellow,B,4,4章4話
+グレートライドン,yellow,A,4,9章3話
+あやしいかげ,purple,D,4,3章5話
+シャドー,purple,C,4,5章2話
+がいこつ,purple,D,4,3章1話
+しりょうのきし,purple,B,4,4章2話
+スカルナイト,purple,B,4,6章3話
+スカルゴン,purple,B,4,7章1話
+デスマシーン,blue,A,4,9章7話
+キラーアーマー,red,B,4,5章4話
+さまようたましい,purple,C,4,4章4話
+しびれくらげ,blue,D,4,3章7話
+マッドフィンガー,red,D,4,3章8話
+ベビル,purple,D,4,3章6話
+グレムリン,purple,C,4,4章3話
+ひくいどり,red,B,4,4章7話
+ほのおのせんし,red,B,4,6章4話
+フレイムドック,red,C,4,5章1話
+ヘルビースト,red,B,4,6章6話
+デザートゴースト,purple,C,4,4章1話
+エビルホーク,green,B,4,6章7話
+タイプG,blue,B,4,5章5話
+ガーゴイル,purple,C,4,5章4話
+がいこつけんし,purple,C,4,5章2話
+ようがんまじん,red,B,4,6章1話
+ブリザード,blue,B,4,6章2話
+ブリザードマン,blue,B,4,8章4話
+フロストギズモ,blue,C,4,6章3話
+じごくのつかい,purple,B,4,6章5話
+デンデン竜,green,C,4,5章6話
+うごくせきぞう,yellow,B,4,7章3話
+グリズリー,yellow,C,4,6章1話
+デスストーカー,yellow,B,4,7章5話
+ベホマスライム,green,B,4,7章6話
+どくやずきん,green,D,4,3章4話
+エリミネーター,red,B,4,7章4話
+だいまどう,purple,B,4,7章3話
+ナイトキング,purple,A,4,8章7話
+デスピサロ,red,S,4,メガモンスター
+竜王,purple,S,4,メガモンスター
+ゾーマ,blue,S,4,メガモンスター
+バラモス,red,S,4,メガモンスター
+ハーゴン,purple,S,4,メガモンスター
+シドー,purple,S,4,メガモンスター
+りゅうおう,purple,S,4,メガモンスター
+ムドー,purple,S,4,メガモンスター
+エスターク,yellow,S,4,メガモンスター
+ミルドラース,purple,S,4,メガモンスター
+ダースドラゴン,red,A,4,メガモンスター
+キングレオ,yellow,A,4,メガモンスター
+ヘルバトラー,red,A,4,メガモンスター
+やまたのおろち,green,S,4,メガモンスター
+ゲマ,purple,S,4,メガモンスター
+ジャミ,purple,A,4,メガモンスター
+ゴンズ,red,A,4,メガモンスター
+グラコス,blue,S,4,メガモンスター
+ジャミラス,green,S,4,メガモンスター
+デュラン,red,S,4,メガモンスター
+キングヒドラ,green,S,4,メガモンスター
+バルザック,red,S,4,メガモンスター
+ドルマゲス,purple,S,4,メガモンスター
+レオパルド,red,S,4,メガモンスター
+暗黒の魔人,yellow,S,4,メガモンスター
+ゴールドシャワー,yellow,A,4,イベント
+テンタクルス,blue,B,4,強敵
+さそりアーマー,yellow,B,4,強敵
+あくま神官,purple,B,4,強敵
+ゴールドオーク,yellow,C,4,5章7話
+サイクロプス,red,A,4,8章2話
+ダースリカント,green,B,4,7章6話
+スターキメラ,green,B,4,8章5話
+ヘルコンドル,green,A,4,9章2話
+ゴートドン,green,C,4,7章1話
+シルバーデビル,purple,B,4,7章7話
+ギガントドラゴン,red,A,4,10章5話
+バトルレックス,red,B,4,5章8話
+オーク,yellow,C,4,3章7話
+オークキング,yellow,B,4,5章9話
+ドラゴンフライ,green,C,4,5章3話
+デスフラッター,green,C,4,7章5話
+サンダーラット,yellow,C,4,8章1話
+メイジももんじゃ,purple,D,4,4章2話
+スノードラゴン,blue,B,4,8章4話
+レッドドラゴン,red,A,4,10章1話
+ブラックドラゴン,purple,A,4,10章6話
+マジックアーマー,blue,B,4,8章2話
+ガメゴン,green,B,4,8章6話
+ガメゴンロード,green,A,4,10章2話
+ワイトキング,purple,A,4,9章4話
+なげきのぼうれい,purple,B,4,8章7話
+オーシャンクロー,blue,B,4,9章1話
+グレイトマーマン,blue,B,4,9章3話
+パペットマン,yellow,C,4,9章2話
+プリズニャン,yellow,D,4,4章3話
+くもの大王,purple,B,4,9章6話
+アイスゴーレム,blue,B,4,9章4話
+じごくのメンドーサ,purple,A,4,9章9話
+ドラゴンゾンビ,purple,A,4,10章4話
+バーバリアン,red,B,4,9章5話
+ヘルクラッシャー,red,B,4,9章7話
+パンドラボックス,purple,A,4,10章7話
+キースドラゴン,red,A,4,10章9話
+ようじゅつし,purple,C,4,4章5話
+デビルアーマー,red,B,4,6章6話
+ダークドラゴン,purple,A,4,10章10話
+ランプのまおう,purple,A,4,11章5話
+キングミミック,red,A,4,11章1話
+デーモンキング,purple,A,4,11章8話
+ドラゴンライダー,red,A,4,11章3話
+おにこんぼう,yellow,A,4,11章6話
+ギガントヒルズ,yellow,A,4,12章3話
+ヘルジュラシック,red,A,4,12章5話
+デスカイザー,red,A,4,12章8話
+アンクルホーン,purple,A,4,11章2話
+エビルプリースト,purple,S,4,メガモンスター
+アトラス,yellow,S,4,メガモンスター
+バズズ,purple,S,4,メガモンスター
+ネクロゴンド,purple,S,4,メガモンスター
+キラーマジンガ,blue,A,4,11章7話
+コスモファントム,purple,A,4,12章1話
+ボーンナイト,purple,C,4,6章4話
+ももんじゃ,green,D,4,1章6話
+さんぞくウルフ,green,D,4,2章2話
+つかいま,purple,D,4,2章4話
+おおさそり,yellow,D,4,2章5話
+かげのきし,purple,C,4,4章6話
+スケアフレイル,red,C,4,5章5話
+ミステリピラー,purple,B,4,8章3話
+ガルハート,red,A,4,12章2話
+まかいぐんし,purple,A,4,12章6話
+スカルドン,yellow,B,4,10章2話
+メッサーラ,red,B,4,7章8話
+じごくのよろい,red,B,4,8章1話
+ソードファントム,purple,B,4,8章8話
+あくまのカガミ,purple,C,4,6章7話
+マントゴーア,purple,B,4,9章8話
+てっこうまじん,yellow,B,4,9章6話
+ボーンファイター,purple,B,4,10章1話
+おどる宝石,yellow,B,4,メタル系
+ゴールデントーテム,yellow,A,4,メタル系
+たけやりへい,green,D,4,3章2話
+ベビーマジシャン,purple,D,4,3章4話
+くびかりぞく,red,D,4,3章8話
+エンプーサ,red,C,4,4章8話
+キングマーマン,blue,A,4,7章9話
+ぬすっとウサギ,yellow,D,4,4章4話
+かまいたち,green,C,4,4章7話
+ウドラー,green,C,4,5章9話
+キメイラ,green,B,4,8章7話
+りゅうき兵,blue,B,4,6章8話
+アイアンタートル,blue,B,4,7章2話
+メタルドラゴン,blue,A,4,9章9話
+ヘルバイパー,green,B,4,9章3話
+ガーディアン,blue,A,4,10章8話
+サタンジェネラル,red,A,4,10章10話
+じごくのもんばん,red,A,4,11章4話
+ほうおう,green,A,4,12章4話
+グレンデル,red,A,4,12章7話
+マッドレインボー,purple,A,4,12章9話
+ましょうぐも,purple,D,4,1章4話
+おばけきのこ,green,D,4,1章8話
+ぐんたいガニ,blue,D,4,2章8話
+ベノムピード,green,D,4,1章9話
+とげぼうず,yellow,D,4,2章3話
+スモールグール,purple,D,4,2章7話
+リビングデッド,purple,C,4,6章1話
+ダンスニードル,green,D,4,2章9話
+ともしびこぞう,red,D,4,3章6話
+ウィングスネーク,green,C,4,3章9話
+ランドセル,blue,D,4,4章1話
+バーサーカー,red,C,4,4章2話
+にじくじゃく,green,A,4,11章9話
+マグマロン,red,B,4,10章4話
+デスバーン,red,B,4,10章5話
+アンドレアル,red,S,4,メガモンスター
+すべてをほろぼすもの,purple,S,4,メガモンスター
+メタルスコーピオン,yellow,B,4,6章9話
+ヒートギズモ,red,C,4,5章1話
+フレイム,red,C,4,5章4話
+ギズモ,blue,D,4,3章3話
+まほうつかい,purple,D,4,2章6話`;
+
+  let kokoroList = [];
+  let counts = {};
+  let activeColorFilter = 'all';
+  let activeStatusFilter = 'all';
+  let activeQuestFilter = 'all';
+  let searchQuery = '';
+  let currentView = 'grid';
+  let tableSortKey = 'name';
+  let tableSortAsc = true;
+
+  const STORAGE_KEY_LIST = 'kokoro_checker_list';
+  const STORAGE_KEY_COUNTS = 'kokoro_checker_counts';
+
+  const $ = id => document.getElementById(id);
+  const grid = $('kokoroGrid');
+  const emptyState = $('emptyState');
+  const loadingState = $('loadingState');
+  const toastEl = $('toast');
+
+  const colorEmoji = { yellow:'\u{1F49B}', red:'\u2764\uFE0F', blue:'\u{1F499}', green:'\u{1F49A}', purple:'\u{1F49C}' };
+  const colorLabel = { yellow:'黄', red:'赤', blue:'青', green:'緑', purple:'紫' };
+  const colorBg = { yellow:'var(--color-yellow)', red:'var(--color-red)', blue:'var(--color-blue)', green:'var(--color-green)', purple:'var(--color-purple)' };
+  const gradeOrder = { S:0, A:1, B:2, C:3, D:4, '':5 };
+
+  // ============================================================
+  function init() {
+    loadCountsFromStorage();
+    // まず内蔵データで即座に表示
+    const builtinItems = parseCSV(BUILTIN_CSV);
+    if(builtinItems.length > 0) {
+      mergeNewList(builtinItems);
+      saveListToStorage();
+    }
+    bindEvents();
+    buildQuestFilter();
+    render();
+    // バックグラウンドでシートからの更新を試みる
+    fetchFromSheet(true);
+  }
+
+  function loadListFromStorage() {
+    try { const s = localStorage.getItem(STORAGE_KEY_LIST); if(s) kokoroList = JSON.parse(s); } catch(e){}
+  }
+  function loadCountsFromStorage() {
+    try { const s = localStorage.getItem(STORAGE_KEY_COUNTS); if(s) counts = JSON.parse(s); } catch(e){}
+  }
+  function saveListToStorage() {
+    try { localStorage.setItem(STORAGE_KEY_LIST, JSON.stringify(kokoroList)); } catch(e){}
+  }
+  function saveCountsToStorage() {
+    try { localStorage.setItem(STORAGE_KEY_COUNTS, JSON.stringify(counts)); } catch(e){}
+  }
+
+  // ============================================================
+  async function fetchFromSheet(silent) {
+    if(!silent) { loadingState.style.display='block'; emptyState.style.display='none'; grid.style.display='none'; $('tableWrap').style.display='none'; }
+    const btn = $('btnReload'); btn.disabled=true; btn.textContent='読込中...';
+    let success = false;
+    for(const url of SHEET_URLS) {
+      try {
+        const r = await fetch(url, {mode:'cors'});
+        if(!r.ok) continue;
+        const text = await r.text();
+        const items = parseCSV(text);
+        if(items.length===0) continue;
+        mergeNewList(items);
+        saveListToStorage();
+        buildQuestFilter();
+        render();
+        showToast(silent ? 'スプレッドシートと同期しました（'+items.length+'件）' : items.length+'件のこころを読み込みました');
+        success = true;
+        break;
+      } catch(e) {
+        console.log('Sheet fetch attempt failed:', url, e.message);
+      }
+    }
+    if(!success) {
+      console.log('全シートURLでの読み込みに失敗。内蔵データを使用中。');
+      if(!silent) {
+        loadingState.style.display='none';
+        if(kokoroList.length > 0) {
+          render();
+          showToast('シート接続不可。内蔵データ（'+kokoroList.length+'件）を表示中', true);
+        } else {
+          emptyState.style.display='block';
+          showToast('読み込み失敗。CSVファイルを手動で読み込んでください。', true);
+        }
+      }
+    }
+    btn.disabled=false; btn.textContent='シート更新';
+    if(!silent) loadingState.style.display='none';
+  }
+
+  function mergeNewList(newItems) {
+    const oldCountByKey = {};
+    kokoroList.forEach(item => { oldCountByKey[item.name+'_'+item.color] = counts[item.id]||0; });
+    Object.keys(counts).forEach(id => {
+      const p = id.split('_');
+      if(p.length>=3) {
+        const c = p[p.length-2], n = p.slice(0,p.length-2).join('_'), k = n+'_'+c;
+        if(!oldCountByKey[k]) oldCountByKey[k] = counts[id];
+      }
+    });
+    kokoroList = newItems;
+    const nc = {};
+    newItems.forEach(item => {
+      const k = item.name+'_'+item.color;
+      if(oldCountByKey[k]>0) nc[item.id] = Math.min(oldCountByKey[k], item.maxCount);
+    });
+    counts = nc;
+    saveCountsToStorage();
+  }
+
+  // ============================================================
+  function parseCSV(text) {
+    const lines = text.trim().split(/\r?\n/);
+    if(!lines.length) return [];
+    const fl = lines[0].toLowerCase();
+    const hasH = fl.includes('名前')||fl.includes('name')||fl.includes('色')||fl.includes('color');
+    const start = hasH?1:0;
+    const items = [];
+    for(let i=start;i<lines.length;i++) {
+      const line = lines[i].trim();
+      if(!line) continue;
+      const cols = parseCSVLine(line);
+      const name = (cols[0]||'').trim();
+      let color = (cols[1]||'blue').trim().toLowerCase();
+      const grade = (cols[2]||'').trim().toUpperCase();
+      const maxCount = parseInt(cols[3])||4;
+      const quest = (cols[4]||'').trim();
+      const ca = {'黄':'yellow','赤':'red','青':'blue','緑':'green','紫':'purple',yellow:'yellow',red:'red',blue:'blue',green:'green',purple:'purple'};
+      color = ca[color]||'blue';
+      if(name) items.push({ id:name+'_'+color+'_'+i, name, color, grade, maxCount, quest });
+    }
+    return items;
+  }
+  function parseCSVLine(line) {
+    const r=[]; let c='', q=false;
+    for(let i=0;i<line.length;i++) {
+      const ch=line[i];
+      if(q) { if(ch==='"'){if(i+1<line.length&&line[i+1]==='"'){c+='"';i++;}else q=false;}else c+=ch; }
+      else { if(ch==='"')q=true; else if(ch===','||ch==='\t'){r.push(c);c='';}else c+=ch; }
+    }
+    r.push(c); return r;
+  }
+
+  // ============================================================
+  function buildQuestFilter() {
+    const quests = new Set();
+    kokoroList.forEach(item => { if(item.quest) quests.add(item.quest); });
+    const section = $('questFilterSection');
+    const row = $('questFilterRow');
+    if(quests.size === 0) { section.style.display='none'; return; }
+    section.style.display='block';
+    row.innerHTML = '<span class="filter-chip active" data-quest="all">すべて</span>';
+    // Group by category
+    const categories = {};
+    quests.forEach(q => {
+      const match = q.match(/^(\d+)章/);
+      const cat = match ? match[1]+'章' : q;
+      if(!categories[cat]) categories[cat]=[];
+      categories[cat].push(q);
+    });
+    // Sort categories
+    const sortedCats = Object.keys(categories).sort((a,b) => {
+      const na = parseInt(a), nb = parseInt(b);
+      if(!isNaN(na)&&!isNaN(nb)) return na-nb;
+      if(!isNaN(na)) return -1;
+      if(!isNaN(nb)) return 1;
+      return a.localeCompare(b);
+    });
+    sortedCats.forEach(cat => {
+      const chip = document.createElement('span');
+      chip.className = 'filter-chip';
+      chip.dataset.quest = cat;
+      const count = kokoroList.filter(item => item.quest && item.quest.startsWith(cat.replace('章','章'))).length || categories[cat].length;
+      chip.innerHTML = cat + '<span class="chip-count">(' + count + ')</span>';
+      row.appendChild(chip);
+    });
+    // Bind
+    row.querySelectorAll('.filter-chip').forEach(chip => {
+      chip.addEventListener('click', () => {
+        row.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
+        chip.classList.add('active');
+        activeQuestFilter = chip.dataset.quest;
+        render();
+      });
+    });
+  }
+
+  // ============================================================
+  function getItemStatus(item) {
+    const c = counts[item.id]||0;
+    if(c >= item.maxCount) return 'comp';
+    if(c > 0) return 'partial';
+    return 'unowned';
+  }
+
+  function getFilteredList() {
+    return kokoroList.filter(item => {
+      if(activeColorFilter!=='all' && item.color!==activeColorFilter) return false;
+      if(activeStatusFilter!=='all' && getItemStatus(item)!==activeStatusFilter) return false;
+      if(activeQuestFilter!=='all') {
+        if(!item.quest || !item.quest.startsWith(activeQuestFilter.replace('章','章'))) return false;
+      }
+      if(searchQuery && !item.name.toLowerCase().includes(searchQuery.toLowerCase())) return false;
+      return true;
+    });
+  }
+
+  // ============================================================
+  function render() {
+    const filtered = getFilteredList();
+    const hasData = kokoroList.length > 0;
+    loadingState.style.display = 'none';
+    emptyState.style.display = hasData ? 'none' : 'block';
+
+    if(currentView === 'grid') {
+      grid.style.display = hasData ? 'grid' : 'none';
+      $('tableWrap').style.display = 'none';
+      renderGrid(filtered);
+    } else {
+      grid.style.display = 'none';
+      $('tableWrap').style.display = hasData ? 'block' : 'none';
+      renderTable(filtered);
+    }
+    updateStats();
+    updateColorBreakdown();
+  }
+
+  function renderGrid(filtered) {
+    grid.innerHTML = '';
+    filtered.forEach(item => {
+      const count = counts[item.id]||0;
+      const status = getItemStatus(item);
+      const el = document.createElement('div');
+      el.className = 'kokoro-item' + (status==='comp'?' completed':'') + (status==='unowned'?' unowned':'');
+      let dotsHTML = '';
+      for(let d=0;d<item.maxCount;d++) dotsHTML += `<div class="kokoro-dot${d<count?' filled '+item.color:''}"></div>`;
+      el.innerHTML = `
+        ${item.grade?'<span class="kokoro-grade">'+item.grade+'</span>':''}
+        ${count>0?'<span class="kokoro-count-badge">'+count+'</span>':''}
+        <div class="kokoro-icon ${item.color}">${colorEmoji[item.color]||'\u{1F499}'}</div>
+        <div class="kokoro-name" title="${item.name}">${item.name}</div>
+        <div class="kokoro-quest" title="${item.quest||''}">${item.quest||''}</div>
+        <div class="kokoro-count">${dotsHTML}</div>
+      `;
+      el.addEventListener('click', () => { onTapKokoro(item); });
+      grid.appendChild(el);
+    });
+  }
+
+  function renderTable(filtered) {
+    // Sort
+    const sorted = [...filtered].sort((a,b) => {
+      let va, vb;
+      switch(tableSortKey) {
+        case 'name': va=a.name; vb=b.name; break;
+        case 'color': va=a.color; vb=b.color; break;
+        case 'grade': va=gradeOrder[a.grade]??5; vb=gradeOrder[b.grade]??5; return tableSortAsc?va-vb:vb-va;
+        case 'quest': va=a.quest||''; vb=b.quest||''; break;
+        case 'count': va=counts[a.id]||0; vb=counts[b.id]||0; return tableSortAsc?va-vb:vb-va;
+        case 'status':
+          const so={comp:0,partial:1,unowned:2};
+          va=so[getItemStatus(a)]; vb=so[getItemStatus(b)]; return tableSortAsc?va-vb:vb-va;
+        default: va=a.name; vb=b.name;
+      }
+      const cmp = String(va).localeCompare(String(vb), 'ja');
+      return tableSortAsc?cmp:-cmp;
+    });
+
+    const tbody = $('tableBody');
+    tbody.innerHTML = '';
+    sorted.forEach(item => {
+      const count = counts[item.id]||0;
+      const status = getItemStatus(item);
+      const tr = document.createElement('tr');
+      tr.className = status==='comp'?'row-comp':status==='unowned'?'row-unowned':'';
+      const statusLabel = status==='comp'?'コンプ':status==='partial'?count+'/'+item.maxCount:'未所持';
+      const statusClass = status==='comp'?'st-comp':status==='partial'?'st-partial':'st-none';
+      tr.innerHTML = `
+        <td>${item.name}</td>
+        <td><span class="color-badge" style="background:${colorBg[item.color]}"></span> ${colorLabel[item.color]||item.color}</td>
+        <td>${item.grade||'-'}</td>
+        <td>${item.quest||'-'}</td>
+        <td>${count} / ${item.maxCount}</td>
+        <td><span class="status-text ${statusClass}">${statusLabel}</span></td>
+      `;
+      tr.style.cursor = 'pointer';
+      tr.addEventListener('click', () => { onTapKokoro(item); });
+      tbody.appendChild(tr);
+    });
+  }
+
+  function updateStats() {
+    const total = kokoroList.length;
+    let comp=0, owned=0;
+    kokoroList.forEach(item => {
+      const c = counts[item.id]||0;
+      if(c>=item.maxCount) comp++;
+      if(c>0) owned++;
+    });
+    $('totalCount').textContent = total;
+    $('compCount').textContent = comp;
+    $('ownedCount').textContent = owned;
+    $('unownedCount').textContent = total - owned;
+    const rate = total>0 ? Math.round((comp/total)*100) : 0;
+    $('compRate').textContent = rate+'%';
+    $('progressBar').style.width = rate+'%';
+  }
+
+  function updateColorBreakdown() {
+    ['yellow','red','blue','green','purple'].forEach(color => {
+      const all = kokoroList.filter(i=>i.color===color);
+      const comp = all.filter(i=>(counts[i.id]||0)>=i.maxCount);
+      const total = all.length;
+      const compN = comp.length;
+      const pct = total>0 ? Math.round((compN/total)*100) : 0;
+      const capColor = color.charAt(0).toUpperCase()+color.slice(1);
+      $('cs'+capColor).textContent = compN+'/'+total;
+      $('csBar'+capColor).style.width = pct+'%';
+    });
+  }
+
+  // ============================================================
+  function onTapKokoro(item) {
+    const current = counts[item.id]||0;
+    counts[item.id] = current>=item.maxCount ? 0 : current+1;
+    saveCountsToStorage();
+    render();
+  }
+
+  function showToast(msg, isError) {
+    toastEl.textContent = msg;
+    toastEl.className = 'toast show'+(isError?' error':'');
+    setTimeout(()=>{ toastEl.className='toast'; }, 3000);
+  }
+
+  // ============================================================
+  function bindEvents() {
+    $('searchBox').addEventListener('input', e => { searchQuery=e.target.value; render(); });
+
+    // Color filter
+    $('colorFilterRow').querySelectorAll('.filter-chip').forEach(chip => {
+      chip.addEventListener('click', () => {
+        $('colorFilterRow').querySelectorAll('.filter-chip').forEach(c=>c.classList.remove('active'));
+        chip.classList.add('active');
+        activeColorFilter = chip.dataset.color;
+        render();
+      });
+    });
+
+    // Color breakdown click → color filter
+    document.querySelectorAll('.color-stat').forEach(cs => {
+      cs.addEventListener('click', () => {
+        const c = cs.dataset.c;
+        activeColorFilter = activeColorFilter===c ? 'all' : c;
+        $('colorFilterRow').querySelectorAll('.filter-chip').forEach(ch => {
+          ch.classList.toggle('active', ch.dataset.color===activeColorFilter);
+        });
+        render();
+      });
+    });
+
+    // Status filter
+    $('statusFilterRow').querySelectorAll('.filter-chip').forEach(chip => {
+      chip.addEventListener('click', () => {
+        $('statusFilterRow').querySelectorAll('.filter-chip').forEach(c=>c.classList.remove('active'));
+        chip.classList.add('active');
+        activeStatusFilter = chip.dataset.status;
+        render();
+      });
+    });
+
+    // View toggle
+    document.querySelectorAll('.view-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.view-btn').forEach(b=>b.classList.remove('active'));
+        btn.classList.add('active');
+        currentView = btn.dataset.view;
+        render();
+      });
+    });
+
+    // Table sort
+    document.querySelectorAll('.kokoro-table th[data-sort]').forEach(th => {
+      th.addEventListener('click', () => {
+        const key = th.dataset.sort;
+        if(tableSortKey===key) tableSortAsc=!tableSortAsc;
+        else { tableSortKey=key; tableSortAsc=true; }
+        render();
+      });
+    });
+
+    // Reload
+    $('btnReload').addEventListener('click', ()=>fetchFromSheet(false));
+    $('btnReloadEmpty').addEventListener('click', ()=>fetchFromSheet(false));
+
+    // Import
+    $('btnImport').addEventListener('click', openImportModal);
+    $('btnImportEmpty').addEventListener('click', openImportModal);
+    $('btnExport').addEventListener('click', exportData);
+
+    $('btnReset').addEventListener('click', () => {
+      if(confirm('チェック状態をすべてリセットしますか？')) {
+        counts={}; saveCountsToStorage(); render(); showToast('リセットしました');
+      }
+    });
+
+    $('btnCancelImport').addEventListener('click', closeImportModal);
+    $('btnDoImport').addEventListener('click', doImport);
+    $('importModal').addEventListener('click', e => { if(e.target===$('importModal')) closeImportModal(); });
+
+    const dz = $('dropZone');
+    dz.addEventListener('click', ()=>$('fileInput').click());
+    $('fileInput').addEventListener('change', e => { if(e.target.files[0]) readFile(e.target.files[0]); });
+    dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drag-over'); });
+    dz.addEventListener('dragleave', ()=>dz.classList.remove('drag-over'));
+    dz.addEventListener('drop', e => {
+      e.preventDefault(); dz.classList.remove('drag-over');
+      if(e.dataTransfer.files[0]) readFile(e.dataTransfer.files[0]);
+    });
+  }
+
+  function openImportModal() { $('csvTextarea').value=''; $('importModal').classList.add('show'); }
+  function closeImportModal() { $('importModal').classList.remove('show'); }
+  function readFile(file) {
+    const r = new FileReader();
+    r.onload = e => { $('csvTextarea').value=e.target.result; showToast('ファイルを読み込みました'); };
+    r.readAsText(file,'UTF-8');
+  }
+  function doImport() {
+    const text = $('csvTextarea').value.trim();
+    if(!text) { showToast('データが空です',true); return; }
+    const items = parseCSV(text);
+    if(!items.length) { showToast('有効なデータがありません',true); return; }
+    mergeNewList(items); saveListToStorage(); closeImportModal(); buildQuestFilter(); render();
+    showToast(items.length+'件のこころを読み込みました');
+  }
+  function exportData() {
+    if(!kokoroList.length) { showToast('データがありません',true); return; }
+    let csv = '名前,色,グレード,最大数,入手先,所持数,状態\n';
+    kokoroList.forEach(item => {
+      const c = counts[item.id]||0;
+      const st = c>=item.maxCount?'コンプ':c>0?'所持中':'未所持';
+      csv += `${item.name},${item.color},${item.grade},${item.maxCount},${item.quest},${c},${st}\n`;
+    });
+    const blob = new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href=url;
+    a.download = 'kokoro_data_'+new Date().toISOString().slice(0,10)+'.csv';
+    a.click(); URL.revokeObjectURL(url);
+    showToast('CSVをエクスポートしました');
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
